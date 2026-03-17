@@ -1,12 +1,11 @@
-const { Pool } = require('pg');
+const { neon } = require('@neondatabase/serverless');
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false }
-});
+async function getDb() {
+  return neon(process.env.DATABASE_URL);
+}
 
-async function ensureTable(client) {
-  await client.query(`
+async function ensureTable(sql) {
+  await sql`
     CREATE TABLE IF NOT EXISTS zamosh_entries (
       id BIGINT PRIMARY KEY,
       store TEXT NOT NULL,
@@ -21,7 +20,7 @@ async function ensureTable(client) {
       app_updated BOOLEAN DEFAULT false,
       created_at TIMESTAMP DEFAULT NOW()
     )
-  `);
+  `;
 }
 
 exports.handler = async (event) => {
@@ -36,34 +35,33 @@ exports.handler = async (event) => {
     return { statusCode: 200, headers, body: '' };
   }
 
-  const client = await pool.connect();
   try {
-    await ensureTable(client);
+    const sql = await getDb();
+    await ensureTable(sql);
 
     if (event.httpMethod === 'GET') {
-      const result = await client.query(
-        'SELECT * FROM zamosh_entries ORDER BY date DESC, created_at DESC'
-      );
-      return { statusCode: 200, headers, body: JSON.stringify(result.rows) };
+      const rows = await sql`SELECT * FROM zamosh_entries ORDER BY date DESC, created_at DESC`;
+      return { statusCode: 200, headers, body: JSON.stringify(rows) };
     }
 
     if (event.httpMethod === 'POST') {
       const e = JSON.parse(event.body);
-      await client.query(
-        `INSERT INTO zamosh_entries
+      await sql`
+        INSERT INTO zamosh_entries
           (id, store, date, expenses, total_expenses, pickups, deliveries, online, cash, total_collected, app_updated)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-         ON CONFLICT (id) DO NOTHING`,
-        [e.id, e.store, e.date, JSON.stringify(e.expenses),
-         e.totalExpenses, e.pickups, e.deliveries,
-         e.online, e.cash, e.totalCollected, e.appUpdated]
-      );
+        VALUES (
+          ${e.id}, ${e.store}, ${e.date}, ${JSON.stringify(e.expenses)},
+          ${e.totalExpenses}, ${e.pickups}, ${e.deliveries},
+          ${e.online}, ${e.cash}, ${e.totalCollected}, ${e.appUpdated}
+        )
+        ON CONFLICT (id) DO NOTHING
+      `;
       return { statusCode: 200, headers, body: JSON.stringify({ success: true }) };
     }
 
     if (event.httpMethod === 'DELETE') {
       const { id } = JSON.parse(event.body);
-      await client.query('DELETE FROM zamosh_entries WHERE id = $1', [id]);
+      await sql`DELETE FROM zamosh_entries WHERE id = ${id}`;
       return { statusCode: 200, headers, body: JSON.stringify({ success: true }) };
     }
 
@@ -72,7 +70,5 @@ exports.handler = async (event) => {
   } catch (err) {
     console.error('DB error:', err);
     return { statusCode: 500, headers, body: JSON.stringify({ error: err.message }) };
-  } finally {
-    client.release();
   }
 };
