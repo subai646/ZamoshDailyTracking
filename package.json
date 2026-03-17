@@ -1,0 +1,8 @@
+{
+  "name": "zamosh-ops-portal",
+  "version": "1.0.0",
+  "description": "Zamosh Daily Operations Portal",
+  "dependencies": {
+    "pg": "^8.11.3"
+  }
+}

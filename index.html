@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zamosh — Daily Operations Portal</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --green: #1D9E75; --green-dark: #0F6E56; --green-light: #E1F5EE; --green-mid: #5DCAA5;
+    --red: #D85A30; --red-light: #FAECE7;
+    --purple-light: #EEEDFE; --purple: #534AB7;
+    --blue-light: #E6F1FB; --blue: #185FA5;
+    --bg: #f5f5f3; --surface: #ffffff; --surface2: #f8f8f6;
+    --border: rgba(0,0,0,0.1); --border2: rgba(0,0,0,0.18);
+    --text: #1a1a18; --text2: #666662; --text3: #999994;
+    --radius: 10px; --radius-sm: 6px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1a18; --surface: #242422; --surface2: #2c2c2a;
+      --border: rgba(255,255,255,0.1); --border2: rgba(255,255,255,0.18);
+      --text: #f0ede8; --text2: #aaa89f; --text3: #666662;
+      --green-light: #0a3326; --red-light: #3a1a0e;
+      --blue-light: #0a1e33; --purple-light: #1e1a3a;
+    }
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  .app { max-width: 860px; margin: 0 auto; padding: 1rem; }
+  .header { display: flex; align-items: center; justify-content: space-between; background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 0.875rem 1.25rem; margin-bottom: 1rem; flex-wrap: wrap; gap: 10px; }
+  .logo { display: flex; align-items: center; gap: 10px; }
+  .logo-mark { width: 38px; height: 38px; background: var(--green); border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 16px; flex-shrink: 0; }
+  .logo-name { font-size: 17px; font-weight: 600; }
+  .logo-sub { font-size: 12px; color: var(--text2); margin-top: 1px; }
+  .tabs { display: flex; gap: 3px; background: var(--surface2); padding: 3px; border-radius: var(--radius-sm); }
+  .tab { padding: 6px 14px; border-radius: 5px; font-size: 13px; cursor: pointer; border: none; background: transparent; color: var(--text2); transition: all 0.15s; white-space: nowrap; }
+  .tab.active { background: var(--surface); color: var(--text); font-weight: 500; border: 0.5px solid var(--border); }
+  .card { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 0.875rem; }
+  .card-title { font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 1rem; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 13px; color: var(--text2); }
+  .field .hint { font-size: 11px; color: var(--text3); }
+  select, input[type="text"], input[type="number"], input[type="date"] {
+    font-size: 14px; padding: 9px 11px;
+    border: 0.5px solid var(--border2);
+    border-radius: var(--radius-sm);
+    background: var(--surface2); color: var(--text);
+    width: 100%; outline: none;
+    appearance: none; -webkit-appearance: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23999' d='M6 8L0 0h12z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 11px center;
+    padding-right: 32px; cursor: pointer;
+  }
+  input[type="date"] { cursor: pointer; }
+  select:focus, input:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(29,158,117,0.12); }
+  .expense-row { display: grid; grid-template-columns: 1fr 130px 30px; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .btn-remove { width: 30px; height: 30px; border-radius: var(--radius-sm); border: 0.5px solid var(--border); background: var(--surface2); cursor: pointer; color: var(--text3); font-size: 18px; line-height: 1; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.15s; }
+  .btn-remove:hover { background: var(--red-light); border-color: var(--red); color: var(--red); }
+  .btn-add-line { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--green); border: 0.5px dashed var(--green-mid); background: transparent; padding: 6px 12px; border-radius: var(--radius-sm); cursor: pointer; margin-top: 2px; transition: background 0.15s; }
+  .btn-add-line:hover { background: var(--green-light); }
+  .total-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text2); background: var(--surface2); padding: 5px 12px; border-radius: 20px; border: 0.5px solid var(--border); margin-top: 8px; }
+  .total-chip strong { color: var(--text); }
+  .total-chip.green strong { color: var(--green); }
+  .divider { height: 0.5px; background: var(--border); margin: 1rem 0; }
+  .toggle-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--surface2); border-radius: var(--radius-sm); border: 0.5px solid var(--border); }
+  .toggle-btn { width: 42px; height: 24px; border-radius: 12px; cursor: pointer; border: none; position: relative; transition: background 0.2s; flex-shrink: 0; }
+  .toggle-btn.on { background: var(--green); }
+  .toggle-btn.off { background: var(--border2); }
+  .toggle-btn::after { content: ''; position: absolute; width: 18px; height: 18px; background: #fff; border-radius: 50%; top: 3px; transition: left 0.2s; }
+  .toggle-btn.on::after { left: 21px; }
+  .toggle-btn.off::after { left: 3px; }
+  .toggle-label { font-size: 14px; }
+  .toggle-status { font-size: 12px; font-weight: 600; margin-left: auto; padding: 3px 10px; border-radius: 20px; }
+  .toggle-status.on { background: var(--green-light); color: var(--green-dark); }
+  .toggle-status.off { background: var(--surface2); color: var(--text3); border: 0.5px solid var(--border); }
+  .btn-submit { width: 100%; padding: 12px; background: var(--green); color: #fff; border: none; border-radius: var(--radius-sm); font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 1rem; transition: background 0.15s; }
+  .btn-submit:hover { background: var(--green-dark); }
+  .btn-submit:disabled { background: var(--text3); cursor: not-allowed; }
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 1rem; }
+  .metric { background: var(--surface2); border-radius: var(--radius-sm); padding: 0.875rem 1rem; }
+  .metric-label { font-size: 12px; color: var(--text2); margin-bottom: 4px; }
+  .metric-value { font-size: 20px; font-weight: 600; }
+  .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 1rem; }
+  .table-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.875rem; flex-wrap: wrap; gap: 8px; }
+  .btn-export { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--green); border: 0.5px solid var(--green-mid); background: transparent; padding: 6px 14px; border-radius: var(--radius-sm); cursor: pointer; transition: background 0.15s; }
+  .btn-export:hover { background: var(--green-light); }
+  .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .controls select { width: auto; font-size: 13px; padding: 6px 28px 6px 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; padding: 8px 10px; font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: 0.04em; border-bottom: 0.5px solid var(--border); }
+  td { padding: 9px 10px; border-bottom: 0.5px solid var(--border); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: var(--surface2); }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .badge-kol { background: var(--blue-light); color: var(--blue); }
+  .badge-bhu { background: var(--purple-light); color: var(--purple); }
+  .badge-yes { background: var(--green-light); color: var(--green-dark); }
+  .badge-no { background: var(--red-light); color: #993C1D; }
+  .exp-detail { font-size: 11px; color: var(--text3); margin-top: 2px; }
+  .empty { text-align: center; padding: 2.5rem; color: var(--text3); font-size: 14px; }
+  /* Status bar */
+  .status-bar { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text3); margin-bottom: 0.875rem; padding: 8px 12px; background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius-sm); }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .status-dot.green { background: var(--green); }
+  .status-dot.red { background: var(--red); }
+  .status-dot.amber { background: #EF9F27; animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  .toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: var(--green); color: #fff; padding: 10px 20px; border-radius: var(--radius-sm); font-size: 14px; font-weight: 500; z-index: 9999; opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap; }
+  .toast.error { background: var(--red); }
+  .toast.show { opacity: 1; }
+  .bar-area { display: flex; align-items: flex-end; gap: 4px; height: 130px; padding-bottom: 4px; overflow-x: auto; }
+  .bar-group { display: flex; gap: 2px; align-items: flex-end; flex-shrink: 0; }
+  .bar { border-radius: 3px 3px 0 0; min-width: 10px; }
+  .bar-labels { display: flex; gap: 4px; }
+  .bar-label { font-size: 10px; color: var(--text3); text-align: center; flex-shrink: 0; }
+  .legend { display: flex; gap: 12px; margin-top: 6px; }
+  .legend-item { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--text2); }
+  .legend-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+  .btn-delete { background: transparent; border: none; cursor: pointer; color: var(--text3); font-size: 14px; padding: 2px 6px; border-radius: 4px; }
+  .btn-delete:hover { color: var(--red); background: var(--red-light); }
+  @media (max-width: 600px) { .metrics { grid-template-columns: 1fr 1fr; } .charts { grid-template-columns: 1fr; } .form-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="logo">
+      <div class="logo-mark">Z</div>
+      <div>
+        <div class="logo-name">Zamosh</div>
+        <div class="logo-sub">Daily Operations Portal</div>
+      </div>
+    </div>
+    <div class="tabs">
+      <button class="tab active" id="tab-entry" onclick="showTab('entry')">New entry</button>
+      <button class="tab" id="tab-dashboard" onclick="showTab('dashboard')">Dashboard</button>
+    </div>
+  </div>
+
+  <div class="status-bar">
+    <div class="status-dot amber" id="status-dot"></div>
+    <span id="status-text">Connecting to database...</span>
+    <span style="margin-left:auto;cursor:pointer;color:var(--green)" onclick="loadEntries()">↻ Refresh</span>
+  </div>
+
+  <!-- ENTRY FORM -->
+  <div id="view-entry">
+    <div class="card">
+      <div class="card-title">Store & date</div>
+      <div class="form-grid">
+        <div class="field">
+          <label for="store">Store name</label>
+          <select id="store">
+            <option value="Kolkata">Kolkata</option>
+            <option value="Bhubaneswar">Bhubaneswar</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="date">Date</label>
+          <input type="date" id="date">
+          <span class="hint">Defaults to today</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Expenses</div>
+      <div id="expense-rows"></div>
+      <button class="btn-add-line" onclick="addExpense()">+ Add expense line</button>
+      <div id="expense-total" style="display:none">
+        <div class="total-chip">Total expenses: <strong id="exp-total-val"></strong></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Operations</div>
+      <div class="form-grid" style="margin-bottom:1rem">
+        <div class="field">
+          <label for="pickups">No. of pickups</label>
+          <input type="number" id="pickups" min="0" placeholder="0">
+        </div>
+        <div class="field">
+          <label for="deliveries">No. of deliveries</label>
+          <input type="number" id="deliveries" min="0" placeholder="0">
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="card-title" style="margin-top:1rem">Amount collected</div>
+      <div class="form-grid" style="margin-bottom:0.5rem">
+        <div class="field">
+          <label for="online">Online (₹)</label>
+          <input type="number" id="online" min="0" placeholder="0" oninput="updateCollected()">
+        </div>
+        <div class="field">
+          <label for="cash">Cash (₹)</label>
+          <input type="number" id="cash" min="0" placeholder="0" oninput="updateCollected()">
+        </div>
+      </div>
+      <div id="collected-total" style="display:none">
+        <div class="total-chip green">Total collected: <strong id="coll-total-val"></strong></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">App update</div>
+      <div class="toggle-row">
+        <button class="toggle-btn off" id="app-toggle" onclick="toggleApp()"></button>
+        <span class="toggle-label">Updated in the app</span>
+        <span class="toggle-status off" id="app-status">Pending</span>
+      </div>
+      <button class="btn-submit" id="btn-submit" onclick="saveEntry()">Save entry</button>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="view-dashboard" style="display:none">
+    <div class="metrics">
+      <div class="metric"><div class="metric-label">Total revenue</div><div class="metric-value" id="m-revenue" style="color:var(--green)">₹0</div></div>
+      <div class="metric"><div class="metric-label">Total expenses</div><div class="metric-value" id="m-expenses">₹0</div></div>
+      <div class="metric"><div class="metric-label">Total pickups</div><div class="metric-value" id="m-pickups">0</div></div>
+      <div class="metric"><div class="metric-label">Total deliveries</div><div class="metric-value" id="m-deliveries">0</div></div>
+    </div>
+    <div class="charts" id="charts-section">
+      <div class="card" style="padding:1rem">
+        <div class="card-title">Revenue vs expenses by day</div>
+        <div id="bar-chart-container"></div>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div>Revenue</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--red)"></div>Expenses</div>
+        </div>
+      </div>
+      <div class="card" style="padding:1rem">
+        <div class="card-title">Revenue by store</div>
+        <div id="store-chart-container"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="table-header">
+        <div class="card-title" style="margin:0" id="entries-count">All entries</div>
+        <div class="controls">
+          <select id="filter-store" onchange="renderDashboard()">
+            <option value="All">All stores</option>
+            <option value="Kolkata">Kolkata</option>
+            <option value="Bhubaneswar">Bhubaneswar</option>
+          </select>
+          <button class="btn-export" onclick="exportExcel()">↓ Export Excel</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr><th>Date</th><th>Store</th><th>Expenses</th><th>Pickups</th><th>Deliveries</th><th>Online</th><th>Cash</th><th>Total</th><th>App</th><th></th></tr>
+          </thead>
+          <tbody id="entries-tbody"></tbody>
+        </table>
+        <div class="empty" id="empty-state" style="display:none">No entries yet. Add your first entry from the New entry tab.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API = '/.netlify/functions/api';
+let entries = [];
+let appToggleState = false;
+let expenseCount = 0;
+
+function localToday() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function formatINR(n) { return '₹' + Number(n||0).toLocaleString('en-IN'); }
+
+function showToast(msg, isError=false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast' + (isError ? ' error' : '') + ' show';
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+function setStatus(state, msg) {
+  const dot = document.getElementById('status-dot');
+  dot.className = 'status-dot ' + state;
+  document.getElementById('status-text').textContent = msg;
+}
+
+// ── Load entries from Neon ──────────────────────────
+async function loadEntries() {
+  setStatus('amber', 'Loading entries...');
+  try {
+    const res = await fetch(API);
+    if (!res.ok) throw new Error('Server error ' + res.status);
+    const rows = await res.json();
+    entries = rows.map(r => ({
+      id: Number(r.id),
+      store: r.store,
+      date: r.date,
+      expenses: r.expenses || [],
+      totalExpenses: parseFloat(r.total_expenses)||0,
+      pickups: parseInt(r.pickups)||0,
+      deliveries: parseInt(r.deliveries)||0,
+      online: parseFloat(r.online)||0,
+      cash: parseFloat(r.cash)||0,
+      totalCollected: parseFloat(r.total_collected)||0,
+      appUpdated: r.app_updated
+    }));
+    setStatus('green', `Connected — ${entries.length} entr${entries.length===1?'y':'ies'} loaded`);
+    updateTabCount();
+    if (document.getElementById('view-dashboard').style.display !== 'none') renderDashboard();
+  } catch(err) {
+    setStatus('red', 'Could not connect to database');
+    showToast('Connection error: ' + err.message, true);
+  }
+}
+
+// ── Tab switching ───────────────────────────────────
+function showTab(tab) {
+  document.getElementById('view-entry').style.display = tab === 'entry' ? '' : 'none';
+  document.getElementById('view-dashboard').style.display = tab === 'dashboard' ? '' : 'none';
+  document.getElementById('tab-entry').className = 'tab' + (tab === 'entry' ? ' active' : '');
+  document.getElementById('tab-dashboard').className = 'tab' + (tab === 'dashboard' ? ' active' : '');
+  if (tab === 'dashboard') renderDashboard();
+}
+function updateTabCount() {
+  document.getElementById('tab-dashboard').textContent = entries.length > 0 ? `Dashboard (${entries.length})` : 'Dashboard';
+}
+
+// ── Expense rows ────────────────────────────────────
+function addExpense() {
+  const id = ++expenseCount;
+  const row = document.createElement('div');
+  row.className = 'expense-row'; row.id = `exp-row-${id}`;
+  row.innerHTML = `
+    <input type="text" id="exp-detail-${id}" placeholder="Description (e.g. Fuel, Packaging)">
+    <input type="number" id="exp-amount-${id}" min="0" placeholder="₹ Amount" oninput="recalcExpenses()">
+    <button class="btn-remove" onclick="removeExpense(${id})">×</button>`;
+  document.getElementById('expense-rows').appendChild(row);
+}
+function removeExpense(id) {
+  if (document.querySelectorAll('.expense-row').length <= 1) return;
+  document.getElementById(`exp-row-${id}`).remove();
+  recalcExpenses();
+}
+function recalcExpenses() {
+  const total = [...document.querySelectorAll('[id^="exp-amount-"]')].reduce((s,el)=>s+(parseFloat(el.value)||0),0);
+  const chip = document.getElementById('expense-total');
+  chip.style.display = total > 0 ? '' : 'none';
+  if (total > 0) document.getElementById('exp-total-val').textContent = formatINR(total);
+}
+function updateCollected() {
+  const total = (parseFloat(document.getElementById('online').value)||0) + (parseFloat(document.getElementById('cash').value)||0);
+  document.getElementById('collected-total').style.display = total > 0 ? '' : 'none';
+  if (total > 0) document.getElementById('coll-total-val').textContent = formatINR(total);
+}
+
+// ── Toggle ──────────────────────────────────────────
+function toggleApp() {
+  appToggleState = !appToggleState;
+  document.getElementById('app-toggle').className = `toggle-btn ${appToggleState ? 'on' : 'off'}`;
+  const s = document.getElementById('app-status');
+  s.className = `toggle-status ${appToggleState ? 'on' : 'off'}`;
+  s.textContent = appToggleState ? '✓ Done' : 'Pending';
+}
+
+// ── Save entry ──────────────────────────────────────
+async function saveEntry() {
+  const date = document.getElementById('date').value;
+  if (!date) { alert('Please select a date'); return; }
+  const btn = document.getElementById('btn-submit');
+  btn.disabled = true; btn.textContent = 'Saving...';
+  const expRows = [...document.querySelectorAll('[id^="exp-row-"]')].map(row => {
+    const id = row.id.split('-')[2];
+    return { detail: document.getElementById(`exp-detail-${id}`).value.trim(), amount: parseFloat(document.getElementById(`exp-amount-${id}`).value)||0 };
+  });
+  const online = parseFloat(document.getElementById('online').value)||0;
+  const cash = parseFloat(document.getElementById('cash').value)||0;
+  const entry = {
+    id: Date.now(),
+    store: document.getElementById('store').value,
+    date, expenses: expRows,
+    totalExpenses: expRows.reduce((s,e)=>s+e.amount,0),
+    pickups: parseInt(document.getElementById('pickups').value)||0,
+    deliveries: parseInt(document.getElementById('deliveries').value)||0,
+    online, cash, totalCollected: online+cash,
+    appUpdated: appToggleState
+  };
+  try {
+    const res = await fetch(API, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(entry) });
+    if (!res.ok) throw new Error('Server error ' + res.status);
+    entries.unshift(entry);
+    resetForm();
+    showToast('Entry saved to database!');
+    updateTabCount();
+    setStatus('green', `Connected — ${entries.length} entr${entries.length===1?'y':'ies'} loaded`);
+    showTab('dashboard');
+  } catch(err) {
+    showToast('Failed to save: ' + err.message, true);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Save entry';
+  }
+}
+
+function resetForm() {
+  document.getElementById('date').value = localToday();
+  document.getElementById('online').value = '';
+  document.getElementById('cash').value = '';
+  document.getElementById('pickups').value = '';
+  document.getElementById('deliveries').value = '';
+  document.getElementById('expense-rows').innerHTML = '';
+  document.getElementById('expense-total').style.display = 'none';
+  document.getElementById('collected-total').style.display = 'none';
+  expenseCount = 0; appToggleState = false;
+  document.getElementById('app-toggle').className = 'toggle-btn off';
+  const s = document.getElementById('app-status');
+  s.className = 'toggle-status off'; s.textContent = 'Pending';
+  addExpense();
+}
+
+// ── Delete entry ────────────────────────────────────
+async function deleteEntry(id) {
+  if (!confirm('Delete this entry?')) return;
+  try {
+    await fetch(API, { method: 'DELETE', headers: {'Content-Type':'application/json'}, body: JSON.stringify({id}) });
+    entries = entries.filter(e => e.id !== id);
+    updateTabCount();
+    renderDashboard();
+    showToast('Entry deleted');
+  } catch(err) {
+    showToast('Delete failed', true);
+  }
+}
+
+// ── Dashboard ───────────────────────────────────────
+function getFiltered() {
+  const f = document.getElementById('filter-store').value;
+  return f === 'All' ? entries : entries.filter(e => e.store === f);
+}
+
+function renderDashboard() {
+  const filtered = getFiltered();
+  document.getElementById('m-revenue').textContent = formatINR(filtered.reduce((s,e)=>s+e.totalCollected,0));
+  document.getElementById('m-expenses').textContent = formatINR(filtered.reduce((s,e)=>s+e.totalExpenses,0));
+  document.getElementById('m-pickups').textContent = filtered.reduce((s,e)=>s+e.pickups,0);
+  document.getElementById('m-deliveries').textContent = filtered.reduce((s,e)=>s+e.deliveries,0);
+  document.getElementById('entries-count').textContent = `All entries (${filtered.length})`;
+  renderBarChart(filtered);
+  renderStoreChart();
+  renderTable(filtered);
+}
+
+function renderBarChart(filtered) {
+  const byDate = {};
+  filtered.forEach(e => {
+    if(!byDate[e.date]) byDate[e.date]={rev:0,exp:0};
+    byDate[e.date].rev += e.totalCollected;
+    byDate[e.date].exp += e.totalExpenses;
+  });
+  const dates = Object.keys(byDate).sort();
+  const maxVal = Math.max(...dates.map(d=>Math.max(byDate[d].rev,byDate[d].exp)),1);
+  const h = 120; const barW = Math.max(12, Math.min(28, Math.floor(280/Math.max(dates.length*2.5,1))));
+  let barsHTML='', labelsHTML='';
+  dates.forEach(date => {
+    const rh = Math.round((byDate[date].rev/maxVal)*h);
+    const eh = Math.round((byDate[date].exp/maxVal)*h);
+    barsHTML += `<div class="bar-group" style="width:${barW*2+2}px">
+      <div class="bar" style="height:${rh}px;width:${barW}px;background:var(--green)" title="Revenue: ${formatINR(byDate[date].rev)}"></div>
+      <div class="bar" style="height:${eh}px;width:${barW}px;background:var(--red)" title="Expenses: ${formatINR(byDate[date].exp)}"></div>
+    </div>`;
+    labelsHTML += `<div class="bar-label" style="width:${barW*2+2}px">${date.slice(5)}</div>`;
+  });
+  document.getElementById('bar-chart-container').innerHTML = dates.length===0
+    ? `<div class="empty" style="height:120px;display:flex;align-items:center;justify-content:center">No data yet</div>`
+    : `<div class="bar-area">${barsHTML}</div><div class="bar-labels" style="gap:4px;margin-top:4px">${labelsHTML}</div>`;
+}
+
+function renderStoreChart() {
+  const kol = entries.filter(e=>e.store==='Kolkata').reduce((s,e)=>s+e.totalCollected,0);
+  const bhu = entries.filter(e=>e.store==='Bhubaneswar').reduce((s,e)=>s+e.totalCollected,0);
+  const total = kol+bhu||1;
+  const kolPct = Math.round((kol/total)*100);
+  document.getElementById('store-chart-container').innerHTML = `
+    <div style="margin-top:8px">
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px">
+        <span style="color:var(--blue)">Kolkata ${kolPct}%</span>
+        <span style="color:var(--purple)">Bhubaneswar ${100-kolPct}%</span>
+      </div>
+      <div style="height:20px;border-radius:10px;overflow:hidden;display:flex">
+        <div style="width:${kolPct}%;background:var(--blue);transition:width 0.4s"></div>
+        <div style="flex:1;background:var(--purple)"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-top:6px;color:var(--text2)">
+        <span>${formatINR(kol)}</span><span>${formatINR(bhu)}</span>
+      </div>
+    </div>
+    <div style="margin-top:1rem">
+      <div class="card-title" style="margin-bottom:8px">Net by store</div>
+      ${['Kolkata','Bhubaneswar'].map(s=>{
+        const rev=entries.filter(e=>e.store===s).reduce((sum,e)=>sum+e.totalCollected,0);
+        const exp=entries.filter(e=>e.store===s).reduce((sum,e)=>sum+e.totalExpenses,0);
+        const net=rev-exp;
+        return `<div style="display:flex;justify-content:space-between;font-size:13px;padding:6px 0;border-bottom:0.5px solid var(--border)">
+          <span><span class="badge ${s==='Kolkata'?'badge-kol':'badge-bhu'}">${s}</span></span>
+          <span style="color:${net>=0?'var(--green)':'var(--red)'};font-weight:600">${net>=0?'+':''}${formatINR(net)}</span>
+        </div>`;
+      }).join('')}
+    </div>`;
+}
+
+function renderTable(filtered) {
+  const tbody = document.getElementById('entries-tbody');
+  const empty = document.getElementById('empty-state');
+  if(filtered.length===0){tbody.innerHTML='';empty.style.display='';return;}
+  empty.style.display='none';
+  tbody.innerHTML=[...filtered].sort((a,b)=>b.date.localeCompare(a.date)).map(e=>`
+    <tr>
+      <td>${e.date}</td>
+      <td><span class="badge ${e.store==='Kolkata'?'badge-kol':'badge-bhu'}">${e.store}</span></td>
+      <td>
+        <div>${formatINR(e.totalExpenses)}</div>
+        ${(e.expenses||[]).filter(x=>x.detail).map(x=>`<div class="exp-detail">${x.detail}: ₹${x.amount}</div>`).join('')}
+      </td>
+      <td>${e.pickups}</td>
+      <td>${e.deliveries}</td>
+      <td>${formatINR(e.online)}</td>
+      <td>${formatINR(e.cash)}</td>
+      <td><strong>${formatINR(e.totalCollected)}</strong></td>
+      <td><span class="badge ${e.appUpdated?'badge-yes':'badge-no'}">${e.appUpdated?'Yes':'No'}</span></td>
+      <td><button class="btn-delete" onclick="deleteEntry(${e.id})" title="Delete">✕</button></td>
+    </tr>`).join('');
+}
+
+function exportExcel() {
+  const filtered = getFiltered();
+  if(filtered.length===0){showToast('No entries to export',true);return;}
+  const rows=filtered.map(e=>({'Date':e.date,'Store':e.store,'Expense Details':e.expenses.map(x=>x.detail).filter(Boolean).join('; '),'Expense Amount (₹)':e.totalExpenses,'No. of Pickups':e.pickups,'No. of Deliveries':e.deliveries,'Amount Online (₹)':e.online,'Amount Cash (₹)':e.cash,'Total Collected (₹)':e.totalCollected,'App Updated':e.appUpdated?'Yes':'No'}));
+  const ws=XLSX.utils.json_to_sheet(rows);
+  ws['!cols']=[10,14,30,18,14,16,18,14,18,12].map(w=>({wch:w}));
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Daily Ops');
+  XLSX.writeFile(wb,`Zamosh_${document.getElementById('filter-store').value}_${localToday()}.xlsx`);
+  showToast('Excel downloaded!');
+}
+
+// ── Init ────────────────────────────────────────────
+document.getElementById('date').value = localToday();
+document.getElementById('date').max = localToday();
+addExpense();
+loadEntries();
+</script>
+</body>
+</html>
